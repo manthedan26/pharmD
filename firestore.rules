@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{d}/documents {
+    function isAdmin() { return exists(/databases/$(d)/documents/admins/$(request.auth.uid)); }
+    function myReg() { return get(/databases/$(d)/documents/users/$(request.auth.uid)).data.reg; }
+    match /admins/{u} { allow read: if request.auth != null && request.auth.uid == u; }
+    match /students/{r} { allow get: if request.auth != null; allow list, write: if isAdmin(); }
+    match /users/{u} {
+      allow read: if request.auth != null && (request.auth.uid == u || isAdmin());
+      allow create: if request.auth != null && request.auth.uid == u
+        && exists(/databases/$(d)/documents/students/$(request.resource.data.reg))
+        && get(/databases/$(d)/documents/students/$(request.resource.data.reg)).data.archived != true;
+      allow update, delete: if isAdmin();
+    }
+    match /announcements/{a} { allow read: if request.auth != null; allow write: if isAdmin(); }
+    match /suggestions/{s} { allow create: if request.auth != null; allow read, delete: if isAdmin(); }
+    match /resources/{x} { allow read: if request.auth != null; allow write: if isAdmin(); }
+    match /quizzes/{x} { allow read: if request.auth != null; allow write: if isAdmin(); }
+    match /events/{x} { allow read: if request.auth != null; allow write: if isAdmin(); }
+    match /polls/{x} { allow read: if request.auth != null; allow write: if isAdmin(); }
+    match /votes/{x} { allow read: if request.auth != null; allow create, update: if request.auth != null && x == request.resource.data.poll + "_" + request.auth.uid; }
+    match /attendance/{x} { allow read: if isAdmin() || resource.data.reg == myReg(); allow write: if isAdmin(); }
+    match /discipline/{x} { allow read: if isAdmin() || resource.data.reg == myReg(); allow write: if isAdmin(); }
+    match /results/{r} {
+      allow read: if isAdmin() || resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+  }
+}
